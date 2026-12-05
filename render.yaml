@@ -1,0 +1,16 @@
+# Render 蓝图（根目录版，供 GitHub 仓库一键部署）
+# Render 控制台 → New → Blueprint → 选仓库 → Apply
+services:
+  - type: web
+    name: tvbox-scanner
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/public/overview
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: TZ
+        value: Asia/Shanghai

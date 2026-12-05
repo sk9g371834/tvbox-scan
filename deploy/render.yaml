@@ -1,0 +1,20 @@
+# Render 蓝图（免费档一键部署）
+# 用法：把本仓库推到 GitHub → Render 控制台 New → Blueprint → 选仓库 → Apply
+# 免费实例 512 MB / 15 分钟无访问自动休眠，下次访问冷启动约 30 秒。
+services:
+  - type: web
+    name: tvbox-scanner
+    runtime: docker
+    plan: free
+    region: singapore          # 国内访问相对快；也可改 oregon / frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/public/overview
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: TZ
+        value: Asia/Shanghai
+      # 想保留扫描结果请挂持久盘（免费档不支持，需 Starter 及以上）
+      # - key: DATA_DIR
+      #   value: /var/data

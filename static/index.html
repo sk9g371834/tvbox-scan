@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TVBox 扫源台 · 全网源可用性监测</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%2322d3ee' stroke-width='2'/><circle cx='16' cy='16' r='3.4' fill='%2322d3ee'/><path d='M16 16 L26 9.5' stroke='%2322d3ee' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-opacity=".25" stroke-width="1.3"/>
+        <circle cx="16" cy="16" r="7.5" stroke="currentColor" stroke-opacity=".45" stroke-width="1.3"/>
+        <path d="M16 16 L26.5 9.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="2.2" fill="currentColor"/>
+        <circle cx="23.6" cy="11.6" r="1.8" fill="currentColor"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>TVBox 扫源台</h1>
+      <p>全网采集 · 可用性验证 · 自动评分排序 · v<span id="ver">1.3.0</span></p>
+    </div>
+  </div>
+
+  <div class="status idle" id="statusPill">
+    <span class="dot"></span>
+    <span id="statusText">正在连接</span>
+  </div>
+
+  <div class="top-actions">
+    <a class="btn ghost" href="/" target="_blank" rel="noopener">公开页</a>
+    <button class="btn ghost" id="logoutBtn">退出</button>
+    <button class="btn ghost" id="copySubBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
+      订阅地址
+    </button>
+    <button class="btn primary" id="scanBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+      <span id="scanBtnText">开始扫描</span>
+    </button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">总览</button>
+  <button data-tab="sites">点播源</button>
+  <button data-tab="lives">直播源</button>
+  <button data-tab="scans">巡检记录</button>
+  <button data-tab="export">导出订阅</button>
+  <button data-tab="config">参数配置</button>
+  <button data-tab="seeds">种子池</button>
+</nav>
+
+<main>
+  <!-- ============ 总览 ============ -->
+  <section class="tab-panel active" id="tab-overview">
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-label">收录接口</div>
+        <div class="kpi-value" id="kTotal">0</div>
+        <div class="kpi-sub" id="kTotalSub">等待首次扫描</div>
+      </div>
+      <div class="kpi accent-green">
+        <div class="kpi-label">可用接口</div>
+        <div class="kpi-value" id="kAlive">0</div>
+        <div class="kpi-sub" id="kAliveSub">可用率 —</div>
+      </div>
+      <div class="kpi accent-cyan">
+        <div class="kpi-label">平均响应</div>
+        <div class="kpi-value" id="kLatency">—</div>
+        <div class="kpi-sub">可用源中位数延迟</div>
+      </div>
+      <div class="kpi accent-violet">
+        <div class="kpi-label">直播频道</div>
+        <div class="kpi-value" id="kChannels">0</div>
+        <div class="kpi-sub" id="kLivesSub">0 个清单</div>
+      </div>
+      <div class="kpi accent-amber">
+        <div class="kpi-label">片库总量</div>
+        <div class="kpi-value" id="kLibrary">0</div>
+        <div class="kpi-sub">所有可用源影片合计</div>
+      </div>
+    </div>
+
+    <div class="grid-main">
+      <div class="card scan-card">
+        <div class="card-head">
+          <h2>扫描雷达</h2>
+          <div class="head-tools">
+            <label class="mini-field">并发
+              <select id="quickConc">
+                <option value="8">8</option>
+                <option value="16">16</option>
+                <option value="32">32</option>
+                <option value="40" selected>40</option>
+                <option value="64">64</option>
+                <option value="96">96</option>
+              </select>
+            </label>
+            <span class="badge" id="scanPhase">空闲</span>
+          </div>
+        </div>
+        <div class="progress"><div class="bar" id="progressBar"></div></div>
+        <div class="scan-meta">
+          <span id="scanCount">0 / 0</span>
+          <span class="ok" id="scanAlive">可用 0</span>
+          <span class="muted" id="scanMsg">等待开始</span>
+        </div>
+        <div class="steps" id="steps">
+          <div class="step" data-phase="collect"><i></i>采集配置</div>
+          <div class="step" data-phase="discover"><i></i>GitHub 发现</div>
+          <div class="step" data-phase="probe"><i></i>可用性验证</div>
+          <div class="step" data-phase="live"><i></i>直播校验</div>
+          <div class="step" data-phase="done"><i></i>排序导出</div>
+        </div>
+        <div class="terminal" id="terminal">
+          <div class="log-line muted">// 等待扫描任务...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>状态构成</h2></div>
+        <div class="donut-wrap">
+          <div class="donut" id="donut"></div>
+          <div class="donut-center"><b id="donutPct">0%</b><span>可用率</span></div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>可用源 TOP 10</h2>
+        <span class="muted">综合评分 = 速度 45% + 片库 30% + 搜索 20% + HTTPS 5%</span>
+      </div>
+      <div class="rank-list" id="rankList">
+        <div class="empty">暂无数据，等待扫描完成</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 点播源 ============ -->
+  <section class="tab-panel" id="tab-sites">
+    <div class="card">
+      <div class="toolbar">
+        <div class="chips" id="statusChips">
+          <button data-status="all" class="active">全部</button>
+          <button data-status="alive">可用</button>
+          <button data-status="empty">空源</button>
+          <button data-status="blocked">被拦截</button>
+          <button data-status="dead">失效</button>
+          <button data-status="invalid">无效</button>
+        </div>
+        <div class="toolbar-right">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input id="searchInput" placeholder="搜索名称 / 接口地址">
+          </div>
+          <select id="sortSelect">
+            <option value="score">按评分</option>
+            <option value="latency">按延迟</option>
+            <option value="total">按片库量</option>
+            <option value="new">按发现时间</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="w-rank">#</th>
+              <th>源名称</th>
+              <th class="w-api">接口地址</th>
+              <th class="w-lat">延迟</th>
+              <th class="w-num">片库</th>
+              <th class="w-score">评分</th>
+              <th class="w-status">状态</th>
+              <th class="w-act">操作</th>
+            </tr>
+          </thead>
+          <tbody id="siteBody">
+            <tr><td colspan="8" class="empty">暂无数据</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager" id="pager"></div>
+    </div>
+  </section>
+
+  <!-- ============ 直播源 ============ -->
+  <section class="tab-panel" id="tab-lives">
+    <div class="card">
+      <div class="card-head">
+        <h2>直播清单</h2>
+        <span class="muted">来自 m3u / m3u8 / txt 清单，抽样验证播放连通性</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="w-rank">#</th>
+              <th>清单名称</th>
+              <th class="w-api">地址</th>
+              <th class="w-lat">频道</th>
+              <th class="w-lat">抽样可播</th>
+              <th class="w-score">评分</th>
+              <th class="w-status">状态</th>
+            </tr>
+          </thead>
+          <tbody id="liveBody">
+            <tr><td colspan="7" class="empty">暂无数据</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager" id="livePager"></div>
+    </div>
+  </section>
+
+  <!-- ============ 巡检记录 ============ -->
+  <section class="tab-panel" id="tab-scans">
+    <div class="card">
+      <div class="card-head"><h2>巡检历史</h2><span class="muted">每次扫描的采集与验证统计</span></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>任务 ID</th><th>模式</th><th>开始时间</th><th>耗时</th><th>配置</th><th>验证</th><th>可用</th><th>状态</th></tr>
+          </thead>
+          <tbody id="scanBody"><tr><td colspan="8" class="empty">暂无记录</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 导出订阅 ============ -->
+  <section class="tab-panel" id="tab-export">
+    <div class="grid-export">
+      <div class="card">
+        <div class="card-head"><h2>配置预览</h2><span class="muted" id="previewCount"></span></div>
+        <pre class="code" id="configPreview">加载中...</pre>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h2>订阅地址</h2>
+          <p class="hint">把下面的地址填入 TVBox / 影视仓 的「配置地址」，每次巡检后自动更新，无需重复导入。</p>
+          <div class="suburl">
+            <code id="subUrl">—</code>
+            <button class="btn tiny" id="copySub2">复制</button>
+          </div>
+          <div class="field-row">
+            <label>导出数量</label>
+            <input type="number" id="expLimit" value="200" min="10" max="500">
+          </div>
+          <div class="field-row">
+            <label>最低评分</label>
+            <input type="number" id="expMin" value="0" min="0" max="100">
+          </div>
+          <label class="check"><input type="checkbox" id="expTag"> 名称后标注评分</label>
+          <p class="hint" style="margin-top:4px">点击即下载到本地，文件名带版本号与时间；参数取下方「导出数量 / 最低评分」。</p>
+          <div class="dl-grid">
+            <a class="btn dl" id="dlJson" href="/api/export?fmt=json" download>配置 JSON</a>
+            <a class="btn dl" id="dlZip" href="/api/export?fmt=zip" download>整包 ZIP</a>
+            <a class="btn dl" id="dlTxt" href="/api/export?fmt=txt" download>TXT 列表</a>
+            <a class="btn dl" id="dlCsv" href="/api/export?fmt=csv" download>CSV 表格</a>
+            <a class="btn dl" id="dlLives" href="/api/export?fmt=lives" download>直播清单</a>
+            <a class="btn dl" id="dlM3u" href="/api/export?fmt=m3u" download>直播 M3U</a>
+          </div>
+          <button class="btn primary wide" id="refreshPreview">刷新预览</button>
+        </div>
+
+        <div class="card">
+          <h2>巡检策略</h2>
+          <label class="switch-row">
+            <span>自动定时复检</span>
+            <input type="checkbox" id="autoScan" class="switch">
+          </label>
+          <label class="switch-row">
+            <span>启用 GitHub 全网发现</span>
+            <input type="checkbox" id="ghDiscovery" class="switch">
+          </label>
+          <div class="field-row">
+            <label>复检间隔（小时）</label>
+            <input type="number" id="intervalHours" value="6" min="1" max="72">
+          </div>
+          <div class="field-row">
+            <label>远程令牌</label>
+            <input type="text" id="apiToken" readonly placeholder="未生成">
+          </div>
+          <div class="dl-grid" style="grid-template-columns:1fr 1fr">
+            <button class="btn ghost" id="rotateApiToken">生成 / 重置</button>
+            <button class="btn ghost" id="copyApiToken">复制令牌</button>
+          </div>
+          <p class="hint" style="margin-top:6px">令牌用于脚本、手机快捷指令等外部调用，放在 <code>X-Admin-Token</code> 头里即可操作后台，无需登录。只在生成时显示一次，重置后旧令牌立即失效。</p>
+          <div class="field-row">
+            <label>云端快照</label>
+            <input type="text" id="backupState" readonly placeholder="未配置">
+          </div>
+          <button class="btn ghost wide" id="backupNow">立即备份</button>
+          <p class="hint" style="margin-top:6px">配置对象存储后，每 5 分钟自动把数据库快照传到云端；容器重启时会自动拉回。</p>
+          <button class="btn ghost wide" id="saveSettings">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 参数配置 ============ -->
+  <section class="tab-panel" id="tab-config">
+    <div class="grid-export">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>扫描性能</h2><span class="muted">影响速度与目标站点压力</span></div>
+          <div class="form-grid">
+            <label class="field"><span>点播探测并发（线程）</span><input type="number" id="cfgConc" min="1" max="200"><em>越大越快，过高易被目标站限流</em></label>
+            <label class="field"><span>直播校验并发</span><input type="number" id="cfgLiveConc" min="1" max="64"></label>
+            <label class="field"><span>请求超时（秒）</span><input type="number" id="cfgTimeout" min="3" max="60"></label>
+            <label class="field"><span>单次最大配置数</span><input type="number" id="cfgMaxCfg" min="10" max="500"></label>
+            <label class="field"><span>GitHub 仓库上限</span><input type="number" id="cfgMaxRepos" min="0" max="60"></label>
+            <label class="field"><span>每仓解析文件数</span><input type="number" id="cfgMaxFiles" min="1" max="40"></label>
+          </div>
+          <label class="switch-row"><span>启用 GitHub 全网发现</span><input type="checkbox" id="cfgDiscovery" class="switch"></label>
+          <label class="switch-row"><span>追加关键词搜索验证</span><input type="checkbox" id="cfgSearch" class="switch"></label>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>GitHub 搜索策略</h2><span class="muted">仓库搜索 + 代码搜索</span></div>
+          <label class="field"><span>仓库搜索关键词（逗号或换行分隔，留空用内置）</span>
+            <textarea id="cfgSearchKw" rows="3" placeholder="tvbox, 影视仓 tvbox, tvbox 接口, 苹果cms 采集接口, iptv m3u 直播源"></textarea>
+          </label>
+          <label class="switch-row"><span>启用代码搜索（按文件内容命中，需 Token）</span><input type="checkbox" id="cfgCodeSearch" class="switch"></label>
+          <label class="field"><span>代码搜索语句（留空用内置）</span>
+            <textarea id="cfgCodeKw" rows="3" placeholder='"api.php/provide/vod" extension:json'></textarea>
+          </label>
+          <label class="field"><span>代码搜索结果最多解析文件数</span><input type="number" id="cfgMaxCode" min="1" max="200"></label>
+          <p class="hint">代码搜索走 GitHub <code>/search/code</code>，未配置 Token 时会被自动跳过（该接口强制要求认证）。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>网址检测器</h2><span class="muted">按返回内容嗅探，不依赖扩展名</span></div>
+          <div class="seed-form">
+            <input id="inspectUrl" placeholder="http://www.xxx.top/tv 或 https://x.com/api.php/provide/vod/">
+            <button class="btn primary" id="inspectBtn">检测</button>
+          </div>
+          <div id="inspectResult" class="inspect-result muted">粘贴任意地址，判断它是配置 / 采集接口 / 直播清单 / 网页 / 图片，并可直接加入种子池。</div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>评分权重</h2><span class="muted">自动归一化</span></div>
+          <div class="form-grid">
+            <label class="field"><span>速度</span><input type="number" id="wSpeed" min="0" max="100"></label>
+            <label class="field"><span>片库规模</span><input type="number" id="wLib" min="0" max="100"></label>
+            <label class="field"><span>搜索能力</span><input type="number" id="wSearch" min="0" max="100"></label>
+            <label class="field"><span>HTTPS</span><input type="number" id="wHttps" min="0" max="100"></label>
+          </div>
+          <p class="hint" id="weightHint">—</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>GitHub 访问令牌</h2><span class="badge" id="tokenState">未配置</span></div>
+          <p class="hint">配置 Personal Access Token 后：API 额度 60 → 5000 次/小时，可读取私有仓库。令牌只保存在本机数据库。</p>
+          <div class="seed-form">
+            <input id="cfgToken" type="password" placeholder="ghp_... 或 github_pat_...">
+            <button class="btn ghost" id="saveToken">保存</button>
+          </div>
+          <p class="hint">权限建议 <code>public_repo</code>（公开仓库）或 <code>repo</code>（含私有仓库）。SSH 私钥不适用于服务端扫描，无需配置。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>巡检与导出</h2></div>
+          <label class="switch-row"><span>自动定时复检</span><input type="checkbox" id="cfgAuto" class="switch"></label>
+          <div class="form-grid">
+            <label class="field"><span>复检间隔（小时）</span><input type="number" id="cfgInterval" min="1" max="168"></label>
+            <label class="field"><span>默认导出数量</span><input type="number" id="cfgExport" min="10" max="500"></label>
+            <label class="field"><span>默认最低评分</span><input type="number" id="cfgMinScore" min="0" max="100"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>后台密码</h2><span class="muted">修改后其它会话立即失效</span></div>
+          <div class="seed-form">
+            <input id="newPw" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password">
+            <button class="btn ghost" id="savePw">修改</button>
+          </div>
+          <p class="hint">密码以 SHA-256 加盐存储；明文仅在首次生成时写入 <code>data/admin_password.txt</code>。</p>
+        </div>
+
+        <button class="btn primary wide" id="saveConfig">保存全部参数</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 种子池 ============ -->
+  <section class="tab-panel" id="tab-seeds">
+    <div class="grid-export">
+      <div class="card">
+        <div class="card-head"><h2>种子配置 / 接口 / 直播</h2><span class="muted" id="seedCount"></span></div>
+        <div class="seed-form">
+          <input id="seedUrl" placeholder="https://example.com/tvbox.json 或 https://xx.com/api.php/provide/vod/">
+          <select id="seedKind">
+            <option value="">自动识别</option>
+            <option value="config">配置</option>
+            <option value="api">接口</option>
+            <option value="live">直播</option>
+          </select>
+          <button class="btn primary" id="addSeed">添加</button>
+        </div>
+        <div class="seed-list" id="seedList"></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h2>扫描范围说明</h2>
+          <ul class="notes">
+            <li><b>配置种子</b>：解析 <code>sites</code> 与多仓 <code>urls</code>，递归跟进子配置。</li>
+            <li><b>GitHub 发现</b>：检索 tvbox / 影视仓 / 直播源仓库，解析 <code>.json</code> <code>.py</code> <code>.js</code> <code>.txt</code> <code>.m3u</code> <code>.m3u8</code>。</li>
+            <li><b>可用性验证</b>：请求 <code>?ac=videolist&amp;pg=1</code>，校验 JSON/XML 与片单数量，再验证关键词搜索。</li>
+            <li><b>评分排序</b>：速度、片库规模、搜索能力、HTTPS 四项加权。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>手动追加扫描</h2>
+          <p class="hint">一次性导入外部配置或接口，不写入种子池。</p>
+          <textarea id="extraUrls" rows="5" placeholder="每行一个地址"></textarea>
+          <button class="btn primary wide" id="scanExtra">导入并扫描</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

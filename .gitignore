@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+data/*.db
+data/*.db-*
+data/tunnel_url.txt
+.pid
+.tunnel_pid
+*.log
+build-space/
+data/admin_password.txt

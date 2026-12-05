@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TVBox 扫源台 · 源码镜像</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #0b1020; color: #dbe4f0;
+         font: 15px/1.7 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .card { max-width: 620px; padding: 36px 32px; border-radius: 16px;
+          background: #121a30; border: 1px solid #1f2b47; }
+  h1 { margin: 0 0 6px; font-size: 20px; }
+  p { margin: 10px 0; color: #93a3bd; }
+  code { background: #0a1022; padding: 2px 6px; border-radius: 5px; color: #7cc4ff; }
+  a { color: #6cb6ff; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+         background: #1b2946; color: #8fb3e0; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <span class="tag">Git 镜像 · 非运行实例</span>
+    <h1>TVBox 扫源台</h1>
+    <p>这个 Space 只托管源码，供 Render 等平台以「公开 Git 仓库」方式拉取构建。
+       应用是 FastAPI 服务，需要 Docker 运行时，静态 Space 跑不起来。</p>
+    <p>克隆地址：<code>https://huggingface.co/spaces/ds8b9/tvbox-scan</code></p>
+    <p>部署步骤见仓库内 <code>docs/FREE-HOSTING.md</code>；
+       后台入口为部署后的 <code>/admin</code>。</p>
+  </div>
+</body>
+</html>
